@@ -679,3 +679,11 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
   shared modules carry `sdk-core` through `api`, which the split can't take out (a review caught
   it). The swap uses the guard plugin's own pattern so flavored release builds are covered; checked
   with an outside app using adapter-orbit and a `prod` flavor.
+
+## 2026-11-17: The first release is Android-only
+- Owner's call: 0.1 ships for Android emulators; the iOS Simulator (M7) follows it. M7 is the
+  largest piece left (discovery, a ScreenCaptureKit or idb video path, idb input), and nothing
+  Android needs waits on it. The SDK keeps building and testing its iOS targets, so iOS apps can
+  still adopt it once M7 lands.
+- What 0.1 still needs is listed under M8 in docs/SPEC.md: release plumbing, the open acceptance
+  runs, pairing and dependency verification, the known defects, and the docs.

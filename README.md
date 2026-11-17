@@ -18,7 +18,7 @@
 > **Status: early, not yet released.** Everything here runs from source today. There is no
 > download and nothing on Maven Central yet, so the SDK is installed from your own machine (see
 > [Add the SDK to your app](#add-the-sdk-to-your-app)). Android emulators only; iOS Simulator
-> support is planned. See [docs/SPEC.md](docs/SPEC.md) for the design.
+> support comes after the first release. See [docs/SPEC.md](docs/SPEC.md) for the design.
 
 **Contents:** [Features](#features) · [Try it](#try-it-with-the-sample-app) ·
 [Add the SDK](#add-the-sdk-to-your-app) · [How it works](#how-it-works) ·

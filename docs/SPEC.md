@@ -492,7 +492,7 @@ Build in this order; each milestone ends with a working demo on the sample app a
 - [x] Tunnel providers: LAN, Tailscale, ngrok, Cloudflare. Second scrcpy instance for the remote profile.
 - [ ] Accepted when a viewer on another network joins through ngrok, sees video and state, and can drive only after approval.
 
-**M7: iOS Simulator**
+**M7: iOS Simulator** (after 0.1: the first release is Android-only, see DECISIONS)
 
 - [ ] Simulator discovery, shared iOS gateway, `ios-capture` (or idb) video, idb input.
 - [ ] Accepted when an Android emulator and an iOS Simulator run side by side in one session.
@@ -524,10 +524,45 @@ Tools: `overview`, `get_state`, `set_state`, `release`, `screenshot`, `tap`, `sw
   maps the three screens, explores each one's state, and produces a report whose findings each
   reproduce by injecting their state.
 
-**M8: 0.1 release**
+**M8: 0.1 release** (Android only)
 
-- [ ] Publish `protocol`, `sdk-*` and adapters to Maven Central; notarized DMG on GitHub Releases.
-- [ ] README with a demo GIF, quick start under 5 minutes, docs site.
+Release:
+
+- [ ] CI green on GitHub Actions.
+- [ ] Maven Central: `io.github.badranh` namespace verified, GPG signing, POM url, scm and
+  developers.
+- [ ] A release workflow: a version tag publishes the SDK and attaches the DMG to a GitHub Release.
+- [ ] Versions: SDK `0.1.0`; decide the app's (jpackage needs a macOS version of 1.0.0 or more).
+- [ ] Signed and notarized DMG (needs an Apple Developer ID).
+- [ ] The guard plugin published to the Gradle Plugin Portal; its id may need the
+  `io.github.badranh` namespace.
+
+Acceptance still open: M6's ngrok join from another network, M9's full run, M2's 60 fps on a
+physical device or faster emulator, M5's replay on a second Mac.
+
+Security:
+
+- [ ] Pairing: the host hands the app a token (through adb) and checks it in `Hello`; today the
+  app sends one but the host has none to compare (DECISIONS, 2026-11-07).
+- [ ] Gradle dependency verification (`verification-metadata.xml`).
+
+Known defects:
+
+- [ ] Edit tab: after Show, it warns that the app's state changed, though the change was its own
+  overlay.
+- [ ] Guests see the owner listed as "Owner, owner".
+- [ ] Putting back a recorded state with hidden values: DECISIONS says it is sent with its
+  placeholders, `PutBack` refuses it. Make them agree.
+- [ ] A paused picture isn't decoded again at a new tile width.
+- [ ] The guard may miss `sdk-core` brought in through a dependency constraint.
+- [ ] Sample checkout: many lines push the total and the pay buttons off screen.
+
+Docs:
+
+- [ ] README demo GIF; a quick start under 5 minutes, timed on a clean Mac. A docs site is optional.
+
+Decide: physical Android phones (support or "emulators only"), `sdk-koin` (build it or drop it),
+the name check below.
 
 ## Testing, CI and publishing
 
