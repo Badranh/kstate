@@ -294,6 +294,8 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
   offers nothing to inject.
 - Restore from a recording sends the recorded state as SetState, since live seqs mean nothing to
   it. Redacted placeholders stay placeholders, so the SDK keeps the live app's own secrets.
+  (Superseded on 2026-11-08, "Putting back a past state across a reopen or restart": a state with
+  hidden values is no longer sent at all, and the UI says why.)
 - Every command from a recording goes through `ConfirmingCommands`, which suspends on a dialog;
   "no" (or dismissing it) is `CommandOutcome.Cancelled`.
 
@@ -439,6 +441,7 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
   `Hello`, but the host has no token of its own to compare it with. Closing this needs a pairing step
   (the host hands the app a token through adb or simctl). That is a feature, recorded here so it is
   not mistaken for done.
+  (Closed on 2026-12-06, "Pairing": the host now holds a key per app and checks it.)
 
 ## 2026-11-07: A recording survives a crash
 - The manifest is written at the start and whenever a device's video joins, each time to a temp
@@ -641,7 +644,7 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
   (`scrcpy-v5.0.1-h264-rotation.bin`, 12 pictures upright then 14 on its side), live and scrubbing
   back across the turn.
   Known and left: a paused picture stays at the width it was decoded at until the next frame or
-  seek (drawn scaled, never stretched), and the tile and decoder may settle a pixel apart for some
+  seek (drawn scaled, never stretched; fixed on 2026-12-06), and the tile and decoder may settle a pixel apart for some
   tile sizes, which a review modelled but nobody has seen.
 - A command's send is inside its timeout. A socket whose peer stopped reading never finishes a
   send, and the caller (the UI, or the agent holding a tool call) waited on it without limit.
@@ -687,3 +690,59 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
   still adopt it once M7 lands.
 - What 0.1 still needs is listed under M8 in docs/SPEC.md: release plumbing, the open acceptance
   runs, pairing and dependency verification, the known defects, and the docs.
+
+## 2026-12-06: Pairing
+- The host tells the app from anything else that claims its package name. On a `Hello` without
+  the right key it runs `run-as <package>` through adb, which reads or creates
+  `files/kstate-pairing` (16 random bytes as hex, mode 600) inside the app's private storage, and
+  closes the socket with 4010. The SDK reads that file on every connect, so it reconnects at once
+  with the key. Only adb, as the app's own user, and the app itself can read the file; another app
+  on the device or a program on this Mac can't, and is sent away with 4010 every time. Nothing
+  reaches the session before pairing. Checked live on an emulator: a first run with no key pairs
+  by itself, and a socket from the Mac claiming `dev.kstate.sample` is closed with 4010 with a
+  wrong key or none, while the same script with the real key is welcomed.
+- The key is made on the device, never on a command line, and compared in constant time. The host
+  caches it per device and app, and asks the device again only when a socket shows a different
+  key (a reinstall clears the app's files and makes a new one).
+- `run-as` works only for debuggable apps, which is all the SDK runs in. When it can't give a key
+  (a release build, or an app id that isn't a package name, which never reaches the shell) the
+  socket is closed with 4011 and the reason, and the SDK stops reconnecting, as on a version
+  mismatch. A 4010 reconnects at once only once in a row; after that the usual backoff applies, so
+  a key that keeps failing can't spin.
+- The SDK now holds what it has buffered until the host's Welcome, and sends only Hello and the
+  registrations before it. Before, it sent everything at once, and a socket closed for pairing
+  would have swallowed the first states of the run.
+- `KstateConfig.pairingToken` and `KstateConfig.appId` are gone. The key is read from the device,
+  and the app id must be the package name the key was checked against, or what the host shows
+  would no longer be proven. iOS apps send no key yet; pairing for the Simulator comes with M7.
+
+## 2026-12-06: Sealed states can be written as any of their cases
+- A state that is itself sealed (`ScreenState` with `Loading`, `Content`, `Error`) took its type
+  from its first value, so the SDK decoded and described it as `Loading`: writing `Loading` worked,
+  writing `Content` failed ("Content is not a Loading"), and the Edit form and the agent saw no
+  other case. It now uses the outermost sealed type the first value belongs to.
+- Through reflection a case is tagged with `$type` (the short name) and `$class` (the qualified
+  one). The decoder read only `$class`, so editing `$type`, the readable one, changed nothing, and
+  dropping `$class` failed. `$class` is now used while it agrees with `$type`; once `$type` is
+  edited it decides, as `Done` (the case right inside the sealed type) or `Payment.Done` (a nested
+  one), else a short name only one case has. A `$class` from outside the type is refused instead of
+  ignored.
+- States with a serializer named the case with kotlinx's default `type` key, which clashes with any
+  case that has a `type` field of its own: such a state could be shown but never written back.
+  The SDK's JSON now uses `$type` there too, the same key as reflection.
+
+## 2026-12-06: Rough edges before 0.1
+- Edit tab: after a send the editor takes the app's state as its new base only when the app
+  accepted it; a refused or lost send keeps what was typed. It no longer warns that the app changed
+  when the change was its own overlay.
+- A participant whose note is their own name, or empty, is shown once ("Owner", not "Owner,
+  owner").
+- A paused picture is decoded again when its tile changes width.
+- The guard plugin matches flavored release classpaths (`prodReleaseRuntimeClasspath`), and a
+  version-less request for `sdk-core` (a dependency constraint or a platform) is swapped for
+  `sdk-noop` at the guard's own version, read from a resource the build writes (the jar manifest's
+  version is lost when Gradle repackages plugin jars). Found with an end-to-end consumer build.
+- Sample checkout: the cart lines scroll, so the total and the pay buttons stay on screen.
+- Gradle dependency verification: `gradle/verification-metadata.xml` pins every artifact's
+  SHA-256. Checked that it is enforced, configuration cache on, by tampering an artifact the build
+  uses.

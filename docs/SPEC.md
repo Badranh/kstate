@@ -155,7 +155,7 @@ data class Envelope(
 
 | Message | Fields | When |
 | --- | --- | --- |
-| `Hello` | appId, appVersion, platform (android/ios), osVersion, deviceHint (UDID/model), sdkVersion, pairingToken? | First message after connect |
+| `Hello` | appId (the package name), appVersion, platform (android/ios), osVersion, deviceHint (UDID/model), sdkVersion, pairingToken? (the key Kstate put in the app's private files) | First message after connect; closed with 4010 (pair, then reconnect) or 4011 (can't pair) before Welcome |
 | `SourceRegistered` | sourceId, name, ownerType, capabilities {overlay, writeThrough, decode}, schema? (SerialDescriptor as JSON) | Each `track()` call |
 | `StateSnapshot` | sourceId, seq, state (JsonElement), encoding (serializer/reflection/toString/raw), suppressed (bool) | Each conflated emission |
 | `Event` | sourceId?, name, args (JsonElement?) | Intents, manual `event()` |
@@ -221,12 +221,11 @@ data class KstateConfig(
     val enabled: Boolean = true,
     val host: String = "127.0.0.1",
     val port: Int = 47000,
-    val appId: String? = null,                 // defaults to package / bundle id
     val ringBufferSize: Int = 200,             // per source
     val ringBufferMaxBytes: Long = 8_000_000,  // per source, estimated from encoded size
     val minEmitIntervalMs: Long = 33,          // throttle per source (~30/s)
     val redaction: Redaction = Redaction.Default,
-    val pairingToken: String? = null,
+    val allowPhysicalDevice: Boolean = false,  // iOS only
 )
 ```
 
@@ -437,7 +436,7 @@ Kstate adds a read and write channel into a running app and can publish it throu
 | Personal data leaks through state | Redaction on by default with the key regex and `@Sensitive`. Recordings store only redacted JSON. A visible banner shows while any tunnel is active. A per-session option sends state only, no video, to remote viewers. |
 | Unauthorized remote control | Roles enforced server-side. Invite tokens: 128-bit, expiring, revocable. Driver needs Owner approval. Write commands from remote are off unless the Owner enables them. |
 | Exposed local services | All servers bind `127.0.0.1` by default. adb, scrcpy sockets and app gateways are never tunnelled. LAN mode requires an explicit choice of interface. |
-| Spoofed app or host on localhost | Commands go only to sources registered on that same connection. Optional pairing token (`KstateConfig.pairingToken`) checked in `Hello`. |
+| Spoofed app or host on localhost | Commands go only to sources registered on that same connection. Pairing: the host puts a random key in the app's private files through `adb shell run-as` (debuggable apps only), and a socket is welcomed only if its `Hello` shows that key, so another app on the device or a program on the Mac can't pose as the app. |
 | Malicious `.kstate` file | Zip-slip protection, entry count and size limits, JSON depth limits. Injecting a state from a file always needs a confirmation dialog. Content is never executed. |
 | Supply chain | scrcpy-server jar SHA-256 pinned in the build and checked before each push. Gradle dependency verification (`verification-metadata.xml`). Signed and notarized DMG. |
 | Malformed input crashing the app | SDK decoders are wrapped. Failures become `CommandResult(ok=false)`; the SDK never throws into app code. |
@@ -542,20 +541,22 @@ physical device or faster emulator, M5's replay on a second Mac.
 
 Security:
 
-- [ ] Pairing: the host hands the app a token (through adb) and checks it in `Hello`; today the
-  app sends one but the host has none to compare (DECISIONS, 2026-11-07).
-- [ ] Gradle dependency verification (`verification-metadata.xml`).
+- [x] Pairing: the host puts a key in the app's private files through `run-as` and checks it in
+  `Hello` (DECISIONS, 2026-12-06).
+- [x] Gradle dependency verification (`verification-metadata.xml`).
 
 Known defects:
 
-- [ ] Edit tab: after Show, it warns that the app's state changed, though the change was its own
+- [x] Edit tab: after Show, it warns that the app's state changed, though the change was its own
   overlay.
-- [ ] Guests see the owner listed as "Owner, owner".
-- [ ] Putting back a recorded state with hidden values: DECISIONS says it is sent with its
+- [x] Guests see the owner listed as "Owner, owner".
+- [x] Putting back a recorded state with hidden values: DECISIONS says it is sent with its
   placeholders, `PutBack` refuses it. Make them agree.
-- [ ] A paused picture isn't decoded again at a new tile width.
-- [ ] The guard may miss `sdk-core` brought in through a dependency constraint.
-- [ ] Sample checkout: many lines push the total and the pay buttons off screen.
+- [x] A paused picture isn't decoded again at a new tile width.
+- [x] The guard may miss `sdk-core` brought in through a dependency constraint.
+- [x] Sample checkout: many lines push the total and the pay buttons off screen.
+- [x] A sealed state can't be written as another case: one whose first value was `Loading` takes
+  only `Loading`, and an edited `$type` is ignored (DECISIONS, 2026-12-06).
 
 Docs:
 
