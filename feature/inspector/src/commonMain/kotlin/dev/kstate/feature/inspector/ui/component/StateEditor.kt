@@ -58,6 +58,7 @@ fun StateEditor(
     var text by remember(source.key, base) { mutableStateOf(JsonEdit.initialText(base)) }
     var errors by remember(source.key, base) { mutableStateOf<Map<String, String>>(emptyMap()) }
     val touched by rememberUpdatedState(edits.isNotEmpty() || text != JsonEdit.initialText(base))
+    val live by rememberUpdatedState(state)
     // After composition, not during it: writing a state already read in this pass would loop.
     LaunchedEffect(state) { base = EditBase.next(base, state, touched) }
     var message by remember(source.key) { mutableStateOf<String?>(null) }
@@ -81,7 +82,11 @@ fun StateEditor(
 
             is FormResult.Valid -> {
                 errors = emptyMap()
-                scope.launch { message = outcomeText(send(result.json, mode)) }
+                scope.launch {
+                    val outcome = send(result.json, mode)
+                    base = EditBase.afterSend(base, live, outcome)
+                    message = outcomeText(outcome)
+                }
             }
         }
     }

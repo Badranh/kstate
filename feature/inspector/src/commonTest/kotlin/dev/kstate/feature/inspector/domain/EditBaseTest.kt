@@ -1,5 +1,6 @@
 package dev.kstate.feature.inspector.domain
 
+import dev.kstate.core.model.CommandOutcome
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,5 +23,18 @@ class EditBaseTest {
     fun theAppMovedOnOnlyWhenTheBaseIsBehind() {
         assertEquals(true, EditBase.behind(base = started, live = live))
         assertEquals(false, EditBase.behind(base = live, live = live))
+    }
+
+    @Test
+    fun aSentEditIsDoneSoTheEditorFollowsTheAppAgain() {
+        // The app now shows what was sent (or what it made of it), not something that moved on.
+        assertEquals(live, EditBase.afterSend(base = started, live = live, outcome = CommandOutcome.Ok))
+    }
+
+    @Test
+    fun aRefusedOrLostEditKeepsWhatWasTyped() {
+        val refused = CommandOutcome.Refused("no", "/count")
+        assertEquals(started, EditBase.afterSend(base = started, live = live, outcome = refused))
+        assertEquals(started, EditBase.afterSend(base = started, live = live, outcome = CommandOutcome.TimedOut))
     }
 }

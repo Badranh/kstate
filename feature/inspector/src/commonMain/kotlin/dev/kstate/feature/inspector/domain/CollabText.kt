@@ -23,9 +23,9 @@ internal object CollabText {
                 participant.role == Role.OWNER -> "owner"
                 else -> ""
             }
-        return when (note) {
-            null -> "${participant.name} (you)"
-            "" -> participant.name
+        return when {
+            note == null -> "${participant.name} (you)"
+            note.isEmpty() || note.equals(participant.name, ignoreCase = true) -> participant.name
             else -> "${participant.name}, $note"
         }
     }

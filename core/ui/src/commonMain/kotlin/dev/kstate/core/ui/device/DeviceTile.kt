@@ -119,7 +119,7 @@ private fun Screen(
                 )
             }
         } else {
-            LaunchedEffect(frameSize, box) { requestOutputWidth(screen, frameSize, box) }
+            LaunchedEffect(frameSize, box) { requestOutputWidth(screen, picture, frameSize, box) }
             VideoCanvas(picture)
         }
     }
@@ -131,11 +131,15 @@ private fun Screen(
  */
 private fun requestOutputWidth(
     screen: DeviceScreen,
+    picture: TilePicture,
     frame: IntSize,
     box: IntSize,
 ) {
     val rect = fit(frame.width, frame.height, box.width.toFloat(), box.height.toFloat())
-    if (rect.width >= 1f && rect.height >= 1f) screen.setOutputWidth(rect.width.roundToInt())
+    if (rect.width < 1f || rect.height < 1f) return
+    val width = rect.width.roundToInt()
+    screen.setOutputWidth(width)
+    picture.askedWidth = width
 }
 
 @Composable

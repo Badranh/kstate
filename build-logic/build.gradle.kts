@@ -19,6 +19,17 @@ dependencies {
 
 tasks.test { useJUnitPlatform() }
 
+// The guard swaps sdk-core for sdk-noop at its own version when a request has none; see GuardPlugin.
+// A resource, not the jar's manifest: Gradle repackages plugin jars and the manifest's version is lost.
+val guardVersion =
+    tasks.register<WriteProperties>("guardVersion") {
+        destinationFile = layout.buildDirectory.file("generated/guard/kstate-guard.properties")
+        property("version", libs.versions.kstate)
+    }
+sourceSets.main {
+    resources.srcDir(guardVersion.map { it.destinationFile.get().asFile.parentFile })
+}
+
 gradlePlugin {
     plugins {
         register("lint") {

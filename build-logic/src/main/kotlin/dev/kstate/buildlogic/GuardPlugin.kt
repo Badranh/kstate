@@ -20,6 +20,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
+import java.util.Properties
 
 interface KstateGuardExtension {
     /** Release builds get sdk-noop wherever sdk-core was requested, so shared code and adapters still link. */
@@ -36,7 +37,7 @@ class GuardPlugin : Plugin<Project> {
             val guard = extensions.create<KstateGuardExtension>("kstateGuard").apply { releaseUsesNoop.convention(false) }
             pluginManager.withPlugin("com.android.application") {
                 configurations.configureEach {
-                    if (RELEASE_CLASSPATH.matches(name)) {
+                    if (KstateArtifacts.isReleaseClasspath(name)) {
                         resolutionStrategy.dependencySubstitution { swapToNoopWhen(guard.releaseUsesNoop) }
                     }
                 }
@@ -52,8 +53,8 @@ class GuardPlugin : Plugin<Project> {
                 is ProjectComponentSelector ->
                     if (wanted.projectPath.endsWith(":sdk-core")) useTarget(substitutions.project(wanted.projectPath.replaceAfterLast(':', "sdk-noop")))
                 is ModuleComponentSelector ->
-                    if (KstateArtifacts.isSdkCore("${wanted.group}:${wanted.module}")) {
-                        useTarget(substitutions.module("${wanted.group}:${wanted.module.replace("sdk-core", "sdk-noop")}:${wanted.version}"))
+                    KstateArtifacts.noopFor(wanted.group, wanted.module, wanted.version, OWN_VERSION)?.let {
+                        useTarget(substitutions.module(it))
                     }
             }
         }
@@ -75,7 +76,11 @@ class GuardPlugin : Plugin<Project> {
     }
 
     private companion object {
-        val RELEASE_CLASSPATH = Regex("""(^release|Release)\w*(Runtime|Compile)Classpath$""")
+        /** The guard's version, which is the SDK's: both are released together. Written by the build. */
+        val OWN_VERSION: String? =
+            GuardPlugin::class.java.getResourceAsStream("/kstate-guard.properties")?.use { stream ->
+                Properties().apply { load(stream) }.getProperty("version")
+            }
 
         fun allComponentIds(root: ResolvedComponentResult): List<String> {
             val seen = linkedSetOf<String>()

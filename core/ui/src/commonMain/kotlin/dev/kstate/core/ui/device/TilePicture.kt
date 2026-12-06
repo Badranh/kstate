@@ -30,6 +30,9 @@ internal class TilePicture {
     var frameSize: IntSize? by mutableStateOf(null)
         private set
 
+    /** The width the tile last asked the decoder for; a paused picture is decoded again when it changes. */
+    var askedWidth: Int? by mutableStateOf(null)
+
     private val bitmap = FrameBitmap()
     private var installed: VideoFrame? = null
     private var image: ImageBitmap? = null
@@ -53,7 +56,7 @@ internal class TilePicture {
 /**
  * Live: once per display frame, show the newest decoded picture; older ones are skipped, never queued.
  * Paused or playing a recording: decode the picture at [pausedAt] off the UI thread, one at a time,
- * always for the newest moment asked for.
+ * always for the newest moment asked for, and again when the tile asks for another width.
  */
 @Composable
 internal fun rememberTilePicture(
@@ -64,7 +67,7 @@ internal fun rememberTilePicture(
     val target by rememberUpdatedState(pausedAt)
     LaunchedEffect(screen) {
         val decoding = Mutex()
-        snapshotFlow { target }.collectLatest { at ->
+        snapshotFlow { target to picture.askedWidth }.collectLatest { (at, _) ->
             if (at == null) {
                 showLive(screen, picture)
             } else {

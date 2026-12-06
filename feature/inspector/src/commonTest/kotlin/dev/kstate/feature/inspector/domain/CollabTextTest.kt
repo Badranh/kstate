@@ -19,9 +19,14 @@ class CollabTextTest {
             "Grace, driving",
             CollabText.label(Participant("p2", "Grace", Role.DRIVER, online = true), meId = "p1"),
         )
+        // A note that only repeats the name is left out.
         assertEquals(
-            "Owner, owner",
+            "Owner",
             CollabText.label(Participant("owner", "Owner", Role.OWNER, online = true), meId = "p1"),
+        )
+        assertEquals(
+            "Sam, owner",
+            CollabText.label(Participant("owner", "Sam", Role.OWNER, online = true), meId = "p1"),
         )
         assertEquals("Lin, away", CollabText.label(Participant("p3", "Lin", Role.VIEWER, online = false), meId = "p1"))
     }

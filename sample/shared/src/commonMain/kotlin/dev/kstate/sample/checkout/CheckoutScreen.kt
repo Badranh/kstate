@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -31,7 +33,10 @@ fun CheckoutScreen(
     val state by viewModel.state.collectAsState()
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Checkout", style = MaterialTheme.typography.headlineSmall)
-        CartLines(state.cart, editable = state.step == Step.Review, viewModel)
+        // A long cart scrolls on its own, so the total and the pay buttons stay on screen.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            CartLines(state.cart, editable = state.step == Step.Review, viewModel)
+        }
         if (state.step == Step.Review) {
             Text("Add", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
