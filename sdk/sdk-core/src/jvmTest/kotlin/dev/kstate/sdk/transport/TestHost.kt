@@ -1,7 +1,9 @@
 package dev.kstate.sdk.transport
 
+import dev.kstate.core.protocol.Envelope
 import dev.kstate.core.protocol.EnvelopeCodec
 import dev.kstate.core.protocol.Msg
+import dev.kstate.core.protocol.Welcome
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
@@ -19,7 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal typealias SessionHandler = suspend DefaultWebSocketServerSession.(host: TestHost, session: Int) -> Unit
 
-/** A real WebSocket host on localhost. [onSession] runs per connection, numbered from 0. */
+/**
+ * A real WebSocket host on localhost. [onSession] runs per connection, numbered from 0; by default it
+ * welcomes the app after its first message, as Kstate does once the app is paired, and reads on.
+ */
 internal class TestHost(
     val port: Int = freePort(),
     private val onSession: SessionHandler = { host, session -> host.readAll(this, session) },
@@ -41,14 +46,20 @@ internal class TestHost(
         socket: DefaultWebSocketServerSession,
         session: Int,
     ) {
+        var welcomed = false
         for (frame in socket.incoming) {
-            if (frame is Frame.Text) received.send(session to EnvelopeCodec.decode(frame.readText()).msg)
+            if (frame !is Frame.Text) continue
+            received.send(session to EnvelopeCodec.decode(frame.readText()).msg)
+            if (!welcomed) socket.send(Frame.Text(WELCOME)).also { welcomed = true }
         }
     }
 
     override fun close() = runBlocking { server.stop(gracePeriodMillis = 0, timeoutMillis = 500) }
 
     companion object {
+        val WELCOME: String =
+            EnvelopeCodec.encode(Envelope(id = "w", ts = 0, msg = Welcome("session", "host", serverTimeNanos = 0)))
+
         fun freePort(): Int = ServerSocket(0).use { it.localPort }
     }
 }

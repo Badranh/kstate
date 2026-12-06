@@ -19,4 +19,10 @@ public data class Envelope(
 public object CloseCodes {
     /** The peer speaks a different protocol major version. */
     public const val VERSION_MISMATCH: Short = 4001
+
+    /** The app has no pairing key, or a wrong one: read it again and reconnect at once. */
+    public const val PAIRING_REQUIRED: Short = 4010
+
+    /** Kstate can't pair with this app (not debuggable, or not an app id it accepts); the reason says why. */
+    public const val PAIRING_FAILED: Short = 4011
 }

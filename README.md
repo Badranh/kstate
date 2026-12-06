@@ -247,6 +247,9 @@ flowchart LR
   release builds get `sdk-noop`, which holds no networking code at all.
 - **Secrets stay hidden.** Fields marked `@Sensitive` are redacted before they leave the app, and
   can't be edited from Kstate or by an agent.
+- **Only your app can connect as your app.** Kstate puts a random key in the app's private
+  storage through `adb shell run-as`, and welcomes a connection only if it shows that key. Another
+  app on the device, or a program on your Mac, can't pose as your app or receive its commands.
 - **The agent needs a key.** The MCP server is off until you turn it on, takes connections from
   this Mac only, and checks a bearer token you can replace at any time.
 

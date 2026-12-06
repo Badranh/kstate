@@ -94,6 +94,7 @@ public object Kstate {
         return KstateClient(
             config = config,
             platformInfo = ::currentPlatformInfo,
+            pairingKey = ::readPairingKey,
             dispatcher = dispatcher,
             clock = KstateClock.System,
             transportFactory = { replay ->

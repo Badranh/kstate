@@ -23,6 +23,7 @@ import io.ktor.server.websocket.webSocket
 class KtorGatewayFactory(
     private val engine: SessionEngine,
     private val sessionId: String,
+    private val pairing: AppPairing,
     private val clock: HostClock = HostClock.System,
     private val connectionIds: ConnectionIds = ConnectionIds(),
     private val commands: CommandBus = CommandBus(),
@@ -32,7 +33,16 @@ class KtorGatewayFactory(
         deviceId: String,
         port: Int,
     ): Gateway {
-        val handler = AppConnectionHandler(deviceId, engine, sessionId, clock, connectionIds, commands = commands)
+        val handler =
+            AppConnectionHandler(
+                deviceId,
+                engine,
+                sessionId,
+                clock,
+                connectionIds,
+                commands = commands,
+                pairing = pairing,
+            )
         val server =
             embeddedServer(CIO, port = port, host = LOOPBACK) {
                 refuseBrowsers()

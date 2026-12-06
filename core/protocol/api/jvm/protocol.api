@@ -41,6 +41,8 @@ public final class dev/kstate/core/protocol/Capabilities$Companion {
 
 public final class dev/kstate/core/protocol/CloseCodes {
 	public static final field INSTANCE Ldev/kstate/core/protocol/CloseCodes;
+	public static final field PAIRING_FAILED S
+	public static final field PAIRING_REQUIRED S
 	public static final field VERSION_MISMATCH S
 }
 

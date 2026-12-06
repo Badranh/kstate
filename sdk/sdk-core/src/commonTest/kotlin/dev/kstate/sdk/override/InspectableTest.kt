@@ -50,6 +50,7 @@ class InspectableTest {
         KstateClient(
             config = KstateConfig(minEmitIntervalMs = 0),
             platformInfo = { PlatformInfo("app", "1", Platform.JVM, "os", "device") },
+            pairingKey = { null },
             dispatcher = StandardTestDispatcher(testScheduler),
             clock = KstateClock(nanos = { 0 }, wallMillis = { 0 }),
             transportFactory = { replay -> FakeTransport(replay).also { transport = it } },

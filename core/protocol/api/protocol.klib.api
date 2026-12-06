@@ -681,6 +681,10 @@ final class dev.kstate.core.protocol/Welcome : dev.kstate.core.protocol/HostToAp
 }
 
 final object dev.kstate.core.protocol/CloseCodes { // dev.kstate.core.protocol/CloseCodes|null[0]
+    final const val PAIRING_FAILED // dev.kstate.core.protocol/CloseCodes.PAIRING_FAILED|{}PAIRING_FAILED[0]
+        final fun <get-PAIRING_FAILED>(): kotlin/Short // dev.kstate.core.protocol/CloseCodes.PAIRING_FAILED.<get-PAIRING_FAILED>|<get-PAIRING_FAILED>(){}[0]
+    final const val PAIRING_REQUIRED // dev.kstate.core.protocol/CloseCodes.PAIRING_REQUIRED|{}PAIRING_REQUIRED[0]
+        final fun <get-PAIRING_REQUIRED>(): kotlin/Short // dev.kstate.core.protocol/CloseCodes.PAIRING_REQUIRED.<get-PAIRING_REQUIRED>|<get-PAIRING_REQUIRED>(){}[0]
     final const val VERSION_MISMATCH // dev.kstate.core.protocol/CloseCodes.VERSION_MISMATCH|{}VERSION_MISMATCH[0]
         final fun <get-VERSION_MISMATCH>(): kotlin/Short // dev.kstate.core.protocol/CloseCodes.VERSION_MISMATCH.<get-VERSION_MISMATCH>|<get-VERSION_MISMATCH>(){}[0]
 }

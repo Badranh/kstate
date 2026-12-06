@@ -33,7 +33,8 @@ import kotlin.time.Duration.Companion.seconds
 
 class KtorGatewayFactoryTest {
     private val engine = SessionEngine()
-    private val factory = KtorGatewayFactory(engine, sessionId = "s")
+    private val pairing = AppPairing { _, _ -> KEY }
+    private val factory = KtorGatewayFactory(engine, sessionId = "s", pairing = pairing)
     private val port = ServerSocket(0).use { it.localPort }
 
     @Test
@@ -43,7 +44,8 @@ class KtorGatewayFactoryTest {
             val client = HttpClient(CIO) { install(WebSockets) }
             try {
                 client.webSocket("ws://127.0.0.1:$port/ws/app") {
-                    val hello = Hello("app", "1", Platform.ANDROID, "16", "Pixel", "0.1.0")
+                    val hello =
+                        Hello("dev.kstate.sample", "1", Platform.ANDROID, "16", "Pixel", "0.1.0", pairingToken = KEY)
                     send(Frame.Text(EnvelopeCodec.encode(Envelope(id = "h", ts = 0, msg = hello))))
                     val reply = withTimeout(5.seconds) { (incoming.receive() as Frame.Text).readText() }
                     assertIs<Welcome>(EnvelopeCodec.decode(reply).msg)
@@ -84,6 +86,7 @@ class KtorGatewayFactoryTest {
                 KtorGatewayFactory(
                     engine,
                     sessionId = "s",
+                    pairing = pairing,
                     maxFrameBytes = 1_024,
                 ).start("emulator-5554", port)
             val client = HttpClient(CIO) { install(WebSockets) }
@@ -133,5 +136,6 @@ class KtorGatewayFactoryTest {
 
     private companion object {
         const val CONNECT_TIMEOUT_MILLIS = 500
+        const val KEY = "0123456789abcdef0123456789abcdef"
     }
 }

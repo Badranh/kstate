@@ -3,11 +3,13 @@ package dev.kstate.sdk.transport
 import dev.kstate.core.protocol.CloseCodes
 import dev.kstate.core.protocol.Envelope
 import dev.kstate.core.protocol.EnvelopeCodec
+import dev.kstate.core.protocol.Welcome
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -33,7 +35,9 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * One WebSocket to the host, reconnecting with [backoff] until closed or rejected.
- * Every (re)connect sends the [replay] first, then whatever is still buffered.
+ * Every (re)connect sends the [replay] first, and whatever is still buffered only once the host has
+ * welcomed us: a host that sends us away to pair first must not swallow states meant for the timeline.
+ * Sent away to pair, we reconnect at once, with the key the host has just put on the device.
  * The connection loop owns the [OutboundBuffer]; [send] only hands envelopes to it, and a mover
  * keeps them flowing into it even while the socket is slow, so the buffer's limits always hold.
  * The HTTP client is built inside that loop: building a Ktor engine reads from disk,
@@ -89,16 +93,20 @@ internal class WebSocketTransport(
             coroutineScope {
                 // Ends when the outbox closes, after a rejection or close(); until then it never waits on the socket.
                 launch { moveOutboxToBuffer() }
+                var pairedJustNow = false
                 while (true) {
                     state.value = ConnectionState.Connecting
-                    val rejection = connectOnce(client)
-                    if (rejection != null) {
-                        state.value = ConnectionState.Rejected(rejection)
+                    val ending = connectOnce(client)
+                    if (ending is Ending.Refused) {
+                        state.value = ConnectionState.Rejected(ending.reason)
                         outbox.close()
                         return@coroutineScope
                     }
                     state.value = ConnectionState.Disconnected
-                    delay(backoff.next())
+                    // Once in a row: a key that still doesn't match won't spin the loop.
+                    val atOnce = ending == Ending.PairAgain && !pairedJustNow
+                    pairedJustNow = ending == Ending.PairAgain
+                    if (!atOnce) delay(backoff.next())
                 }
             }
         } finally {
@@ -106,13 +114,23 @@ internal class WebSocketTransport(
         }
     }
 
-    /** Returns the host's reason when it refused us for good, null when we should retry. */
-    private suspend fun connectOnce(client: HttpClient): String? {
-        var rejection: String? = null
+    /** How a connection ended. */
+    private sealed interface Ending {
+        /** Host gone or socket broken: retry after the backoff. */
+        data object Lost : Ending
+
+        /** The host put our pairing key on the device: come back with it. */
+        data object PairAgain : Ending
+
+        data class Refused(
+            val reason: String,
+        ) : Ending
+    }
+
+    private suspend fun connectOnce(client: HttpClient): Ending {
+        var ending: Ending = Ending.Lost
         try {
             client.webSocket(url) {
-                backoff.reset()
-                state.value = ConnectionState.Connected
                 // The host may close mid-exchange; the close reason below still tells us why.
                 try {
                     exchange()
@@ -120,13 +138,18 @@ internal class WebSocketTransport(
                     rethrowIfWeAreCancelled()
                 }
                 val reason = withTimeoutOrNull(CLOSE_REASON_WAIT) { closeReason.await() }
-                if (reason?.code == CloseCodes.VERSION_MISMATCH) rejection = reason.message
+                ending =
+                    when (reason?.code) {
+                        CloseCodes.VERSION_MISMATCH, CloseCodes.PAIRING_FAILED -> Ending.Refused(reason.message)
+                        CloseCodes.PAIRING_REQUIRED -> Ending.PairAgain
+                        else -> Ending.Lost
+                    }
             }
         } catch (_: Exception) {
             rethrowIfWeAreCancelled()
             // Host not reachable or the socket broke: retry after the backoff.
         }
-        return rejection
+        return ending
     }
 
     /**
@@ -138,8 +161,17 @@ internal class WebSocketTransport(
     private suspend fun DefaultClientWebSocketSession.exchange() {
         buffer.dropReplayable()
         replay.replay().forEach { deliver(it) }
-        val reader = launch { readIncoming() }
+        val welcome = CompletableDeferred<Unit>()
+        val reader = launch { readIncoming(welcome) }
         try {
+            val welcomed =
+                select<Boolean> {
+                    welcome.onAwait { true }
+                    reader.onJoin { false }
+                }
+            if (!welcomed) return
+            backoff.reset()
+            state.value = ConnectionState.Connected
             while (true) {
                 flushBuffer()
                 val more =
@@ -154,9 +186,11 @@ internal class WebSocketTransport(
         }
     }
 
-    private suspend fun DefaultClientWebSocketSession.readIncoming() {
+    private suspend fun DefaultClientWebSocketSession.readIncoming(welcome: CompletableDeferred<Unit>) {
         for (frame in incoming) {
-            if (frame is Frame.Text) EnvelopeCodec.decodeOrNull(frame.readText())?.let { received.emit(it) }
+            val envelope = (frame as? Frame.Text)?.let { EnvelopeCodec.decodeOrNull(it.readText()) } ?: continue
+            if (envelope.msg is Welcome) welcome.complete(Unit)
+            received.emit(envelope)
         }
     }
 

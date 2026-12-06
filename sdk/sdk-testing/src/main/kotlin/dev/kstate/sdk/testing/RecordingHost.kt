@@ -1,7 +1,9 @@
 package dev.kstate.sdk.testing
 
+import dev.kstate.core.protocol.Envelope
 import dev.kstate.core.protocol.EnvelopeCodec
 import dev.kstate.core.protocol.Msg
+import dev.kstate.core.protocol.Welcome
 import dev.kstate.sdk.Kstate
 import dev.kstate.sdk.KstateConfig
 import io.ktor.server.application.install
@@ -20,8 +22,9 @@ import java.net.ServerSocket
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * A host on localhost that records every message the SDK sends. [startKstate] points the real SDK
- * at it; closing stops both.
+ * A host on localhost that records every message the SDK sends, and welcomes the SDK after its
+ * Hello as Kstate does once the app is paired (the SDK holds its states until then). [startKstate]
+ * points the real SDK at it; closing stops both.
  */
 class RecordingHost : AutoCloseable {
     val port: Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
@@ -31,13 +34,11 @@ class RecordingHost : AutoCloseable {
             install(WebSockets)
             routing {
                 webSocket("/ws/app") {
+                    var welcomed = false
                     for (frame in incoming) {
-                        if (frame is Frame.Text) {
-                            EnvelopeCodec
-                                .decodeOrNull(
-                                    frame.readText(),
-                                )?.let { received.send(it.msg) }
-                        }
+                        if (frame !is Frame.Text) continue
+                        EnvelopeCodec.decodeOrNull(frame.readText())?.let { received.send(it.msg) }
+                        if (!welcomed) send(Frame.Text(WELCOME)).also { welcomed = true }
                     }
                 }
             }
@@ -57,6 +58,11 @@ class RecordingHost : AutoCloseable {
                 msg
             }
         }
+
+    private companion object {
+        val WELCOME: String =
+            EnvelopeCodec.encode(Envelope(id = "welcome", ts = 0, msg = Welcome("test", "test", serverTimeNanos = 0)))
+    }
 
     override fun close() {
         Kstate.stop()

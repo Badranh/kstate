@@ -16,6 +16,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,14 +53,30 @@ class WebSocketTransportTest {
 
     private fun envelope(msg: Msg) = Envelope(id = msg.toString(), ts = 0, msg = msg)
 
-    private fun transport(url: String): WebSocketTransport =
+    private val slowBackoff = Backoff(initial = 3.seconds, max = 3.seconds)
+
+    private fun transport(
+        url: String,
+        backoff: Backoff = Backoff(initial = 50.milliseconds, max = 100.milliseconds),
+    ): WebSocketTransport =
         WebSocketTransport(
             url = url,
             clientFactory = { client },
             replay = { listOf(envelope(hello)) },
             scope = scope,
-            backoff = Backoff(initial = 50.milliseconds, max = 100.milliseconds),
+            backoff = backoff,
         )
+
+    /** Sends the first [refusals] connections away to pair, then welcomes. */
+    private fun pairingHost(refusals: Int) =
+        host { h, session ->
+            if (session < refusals) {
+                incoming.receive()
+                close(CloseReason(CloseCodes.PAIRING_REQUIRED, "Pair first"))
+            } else {
+                h.readAll(this, session)
+            }
+        }
 
     private fun host(
         port: Int = TestHost.freePort(),
@@ -166,6 +183,59 @@ class WebSocketTransportTest {
             assertEquals(ConnectionState.Rejected("host speaks 2.x"), state)
             delay(300)
             assertEquals(1, host.sessionCount)
+        }
+
+    @Test
+    fun whatWasQueuedWaitsUntilTheHostWelcomesUs() =
+        runBlocking {
+            val host =
+                host { h, session ->
+                    if (session == 0) {
+                        h.received.send(
+                            session to EnvelopeCodec.decode((incoming.receive() as Frame.Text).readText()).msg,
+                        )
+                        close(CloseReason(CloseCodes.PAIRING_REQUIRED, "Pair first"))
+                    } else {
+                        h.readAll(this, session)
+                    }
+                }
+            val transport = transport(host.url)
+            transport.send(envelope(Event(name = "queued")))
+
+            assertEquals(0 to hello, host.next())
+            assertEquals(1 to hello, host.next())
+            assertEquals(1 to Event(name = "queued"), host.next())
+        }
+
+    @Test
+    fun pairingRequiredReconnectsAtOnce() =
+        runBlocking {
+            val host = pairingHost(refusals = 1)
+            transport(host.url, slowBackoff)
+
+            assertEquals(1 to hello, withTimeout(1.seconds) { host.received.receive() })
+        }
+
+    @Test
+    fun pairingRequiredTwiceInARowWaitsForTheBackoff() =
+        runBlocking {
+            val host = pairingHost(refusals = 2)
+            transport(host.url, slowBackoff)
+
+            delay(1_000)
+
+            assertEquals(2, host.sessionCount)
+        }
+
+    @Test
+    fun aFailedPairingStopsReconnectingWithTheReason() =
+        runBlocking {
+            val host = host { _, _ -> close(CloseReason(CloseCodes.PAIRING_FAILED, "not debuggable")) }
+            val transport = transport(host.url)
+
+            val state = withTimeout(5.seconds) { transport.connection.first { it is ConnectionState.Rejected } }
+
+            assertEquals(ConnectionState.Rejected("not debuggable"), state)
         }
 
     @Test
@@ -297,7 +367,16 @@ class WebSocketTransportTest {
                     "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n"
                         .toByteArray(),
                 )
+                // One unmasked text frame, so the app starts sending what it holds.
+                val welcome = TestHost.WELCOME.toByteArray()
+                check(welcome.size < SHORT_FRAME) { "the Welcome needs a longer frame header" }
+                socket.getOutputStream().write(byteArrayOf(TEXT_FRAME, welcome.size.toByte()) + welcome)
             }
+        }
+
+        private companion object {
+            const val TEXT_FRAME: Byte = 0x81.toByte()
+            const val SHORT_FRAME = 126
         }
 
         override fun close() {

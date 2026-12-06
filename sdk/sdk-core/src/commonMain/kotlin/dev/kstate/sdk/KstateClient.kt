@@ -44,6 +44,8 @@ internal class KstateClient(
     private val config: KstateConfig,
     /** Read lazily, on the SDK dispatcher: on Android it asks the package manager. */
     platformInfo: () -> PlatformInfo,
+    /** Read on every connect: the host may have just put the key on the device. */
+    private val pairingKey: () -> String?,
     private val dispatcher: CoroutineDispatcher,
     private val clock: KstateClock,
     transportFactory: (ReplaySource) -> KstateTransport,
@@ -162,7 +164,7 @@ internal class KstateClient(
     }
 
     private fun replay(): List<Envelope> =
-        (listOf(helloFor(config, platform)) + registry.replayMessages()).map(::envelope)
+        (listOf(helloFor(platform, pairingKey())) + registry.replayMessages()).map(::envelope)
 
     private fun send(msg: Msg) = transport.send(envelope(msg))
 
@@ -181,15 +183,15 @@ internal class KstateClient(
 }
 
 private fun helloFor(
-    config: KstateConfig,
     platform: PlatformInfo,
+    pairingKey: String?,
 ): Hello =
     Hello(
-        appId = config.appId ?: platform.appId,
+        appId = platform.appId,
         appVersion = platform.appVersion,
         platform = platform.platform,
         osVersion = platform.osVersion,
         deviceHint = platform.deviceHint,
         sdkVersion = KstateClient.SDK_VERSION,
-        pairingToken = config.pairingToken,
+        pairingToken = pairingKey,
     )

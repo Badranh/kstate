@@ -22,6 +22,9 @@ import dev.kstate.host.server.collab.SessionLog
 import dev.kstate.host.server.collab.ViewServer
 import dev.kstate.host.server.collab.ViewerAssets
 import dev.kstate.host.server.device.PortAllocator
+import dev.kstate.host.server.gateway.AdbAppKeys
+import dev.kstate.host.server.gateway.AppKeys
+import dev.kstate.host.server.gateway.AppPairing
 import dev.kstate.host.server.gateway.CommandBus
 import dev.kstate.host.server.gateway.GatewayFactory
 import dev.kstate.host.server.gateway.HostCommands
@@ -50,8 +53,20 @@ private fun runtimeModule() =
         single { CommandBus() }
         single { HostCommands(get(), get()) }
         single { HostCommandRunner(get(), get()) }
+        single<AppKeys> {
+            when (val adb = get<AdbAvailability>()) {
+                is AdbAvailability.Found -> AdbAppKeys(adb.adb)
+                AdbAvailability.Missing -> AppKeys { _, _ -> null }
+            }
+        }
         single<GatewayFactory> {
-            KtorGatewayFactory(get(), sessionId = get<HostSessionId>().value, clock = get(), commands = get())
+            KtorGatewayFactory(
+                get(),
+                sessionId = get<HostSessionId>().value,
+                pairing = AppPairing(get()),
+                clock = get(),
+                commands = get(),
+            )
         }
         single {
             AdbLocator().locate()?.let { AdbAvailability.Found(ProcessAdbClient(it)) } ?: AdbAvailability.Missing

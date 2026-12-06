@@ -38,7 +38,11 @@ import io.ktor.client.plugins.websocket.WebSockets as ClientWebSockets
 
 class AppConnectionHandlerTest {
     private val engine = SessionEngine(clock = { 42 })
-    private val hello = Hello("dev.kstate.sample", "0.1.0", Platform.ANDROID, "16", "Pixel", "0.1.0")
+    private val hello =
+        Hello("dev.kstate.sample", "0.1.0", Platform.ANDROID, "16", "Pixel", "0.1.0", pairingToken = KEY)
+
+    /** The device holds [KEY] for the sample, and no key for anything else. */
+    private val pairing = AppPairing { _, appId -> KEY.takeIf { appId == "dev.kstate.sample" } }
 
     private val bus = CommandBus(newCommandId = { "cmd-1" })
 
@@ -55,6 +59,7 @@ class AppConnectionHandlerTest {
                 connectionIds = ConnectionIds(),
                 pingInterval = pingIntervalMillis.milliseconds,
                 commands = bus,
+                pairing = pairing,
             )
         application {
             install(WebSockets)
@@ -134,6 +139,53 @@ class AppConnectionHandlerTest {
         }
 
     @Test
+    fun anAppWithoutItsKeyIsClosedWith4010SoItReadsItAndComesBack() =
+        gateway {
+            appClient().webSocket("/ws/app") {
+                sendMsg(hello.copy(pairingToken = null))
+
+                assertEquals(CloseCodes.PAIRING_REQUIRED, withTimeout(5.seconds) { closeReason.await() }?.code)
+            }
+
+            assertTrue(
+                engine.session.value.apps
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun anImpostorWithAWrongKeyIsNeverWelcomed() =
+        gateway {
+            appClient().webSocket("/ws/app") {
+                sendMsg(hello.copy(pairingToken = "0".repeat(KEY.length)))
+                sendMsg(SourceRegistered("Counter-1", "Counter", "StateFlow"))
+
+                assertEquals(CloseCodes.PAIRING_REQUIRED, withTimeout(5.seconds) { closeReason.await() }?.code)
+            }
+
+            assertTrue(
+                engine.session.value.apps
+                    .isEmpty(),
+            )
+            assertTrue(
+                engine.session.value.sources
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun anAppTheDeviceHasNoKeyForIsClosedWith4011AndTheReason() =
+        gateway {
+            appClient().webSocket("/ws/app") {
+                sendMsg(hello.copy(appId = "com.example.release", pairingToken = null))
+
+                val reason = withTimeout(5.seconds) { closeReason.await() }
+                assertEquals(CloseCodes.PAIRING_FAILED, reason?.code)
+                assertTrue("com.example.release" in reason?.message.orEmpty(), reason?.message)
+            }
+        }
+
+    @Test
     fun aConnectionThatDoesNotStartWithHelloIsRefused() =
         gateway {
             appClient().webSocket("/ws/app") {
@@ -197,6 +249,7 @@ class AppConnectionHandlerTest {
 
     private companion object {
         const val VIOLATED_POLICY: Short = 1008
+        const val KEY = "0123456789abcdef0123456789abcdef"
     }
 
     @Test

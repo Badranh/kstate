@@ -41,12 +41,16 @@ class KstateClientTest {
 
     private val platform = PlatformInfo("dev.kstate.test", "1.0", Platform.JVM, "21", "test-device")
 
+    /** The pairing key as the app would find it on the device right now. */
+    private var keyOnDevice: String? = null
+
     private fun TestScope.client(config: KstateConfig = KstateConfig()): Pair<KstateClient, FakeTransport> {
         lateinit var transport: FakeTransport
         val client =
             KstateClient(
                 config = config,
                 platformInfo = { platform },
+                pairingKey = { keyOnDevice },
                 dispatcher = StandardTestDispatcher(testScheduler),
                 clock = KstateClock(nanos = { testScheduler.currentTime * 1_000_000 }, wallMillis = { 0 }),
                 transportFactory = { replay -> FakeTransport(replay).also { transport = it } },
@@ -153,18 +157,22 @@ class KstateClientTest {
         }
 
     @Test
-    fun configuredAppIdWinsOverThePlatformOne() =
+    fun eachConnectSaysHelloWithTheKeyOnTheDeviceThen() =
         runTest {
-            val (_, transport) = client(KstateConfig(appId = "custom", pairingToken = "t"))
+            val (_, transport) = client()
 
-            val hello =
+            fun hello() =
                 transport.replay
                     .replay()
                     .first()
                     .msg as Hello
 
-            assertEquals("custom", hello.appId)
-            assertEquals("t", hello.pairingToken)
+            val beforePairing = hello()
+            keyOnDevice = "0123456789abcdef0123456789abcdef"
+
+            assertEquals(null, beforePairing.pairingToken)
+            assertEquals("0123456789abcdef0123456789abcdef", hello().pairingToken)
+            assertEquals("dev.kstate.test", hello().appId)
         }
 
     @Test

@@ -34,8 +34,9 @@ class ConnectionIds {
 }
 
 /**
- * Speaks the app side of the protocol on one socket: Hello first (or the socket is closed),
- * Welcome back, then every message into the [engine] and a Ping every [pingInterval].
+ * Speaks the app side of the protocol on one socket: Hello first (or the socket is closed), then
+ * [pairing] proves the socket is the app, then Welcome back, every message into the [engine] and a
+ * Ping every [pingInterval]. Nothing reaches the engine before pairing.
  */
 class AppConnectionHandler(
     private val deviceId: String,
@@ -45,17 +46,20 @@ class AppConnectionHandler(
     private val connectionIds: ConnectionIds = ConnectionIds(),
     private val pingInterval: Duration = 5.seconds,
     private val commands: CommandBus = CommandBus(),
+    private val pairing: AppPairing,
 ) {
     suspend fun handle(socket: WebSocketSession) {
         val first = socket.nextEnvelope()
-        val hello =
-            first?.msg as? Hello
-                ?: return socket.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "First message must be Hello"))
-        if (!hello.protocolVersion.isCompatibleWith(ProtocolVersion.CURRENT)) {
-            return socket.close(CloseReason(CloseCodes.VERSION_MISMATCH, mismatch(hello.protocolVersion)))
-        }
+        val hello = first?.msg as? Hello
+        val refusal =
+            if (hello == null) {
+                CloseReason(CloseReason.Codes.VIOLATED_POLICY, "First message must be Hello")
+            } else {
+                refusal(hello)
+            }
+        if (refusal != null) return socket.close(refusal)
         val connectionId = connectionIds.next()
-        engine.onMessage(deviceId, connectionId, first)
+        engine.onMessage(deviceId, connectionId, checkNotNull(first))
         try {
             socket.sendMsg(Welcome(sessionId = sessionId, hostVersion = HOST_VERSION, serverTimeNanos = clock.nanos()))
             commands.attach(deviceId, connectionId) { socket.sendMsg(it) }
@@ -65,6 +69,18 @@ class AppConnectionHandler(
             engine.onDisconnected(deviceId, connectionId)
         }
     }
+
+    /** Why this app may not go on, or null once it speaks our protocol and proved it is the app. */
+    private suspend fun refusal(hello: Hello): CloseReason? =
+        if (!hello.protocolVersion.isCompatibleWith(ProtocolVersion.CURRENT)) {
+            CloseReason(CloseCodes.VERSION_MISMATCH, mismatch(hello.protocolVersion))
+        } else {
+            when (val check = pairing.check(deviceId, hello)) {
+                PairingCheck.Paired -> null
+                PairingCheck.Required -> CloseReason(CloseCodes.PAIRING_REQUIRED, "Pair first")
+                is PairingCheck.Failed -> CloseReason(CloseCodes.PAIRING_FAILED, check.reason)
+            }
+        }
 
     private suspend fun exchange(
         socket: WebSocketSession,
