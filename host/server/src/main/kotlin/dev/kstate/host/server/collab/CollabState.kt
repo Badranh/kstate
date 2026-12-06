@@ -36,6 +36,9 @@ internal class CollabState(
     val recentPosts = mutableMapOf<String, ArrayDeque<Long>>()
     val driveRequests = linkedSetOf<String>()
     var driverMayShowStates = false
+
+    /** Who put on the override each source shows, by source key. In no view, so changing it announces nothing. */
+    val overrideHolders = mutableMapOf<String, String>()
     private var ids = 0
     private val version = MutableStateFlow(0L)
 
@@ -48,11 +51,19 @@ internal class CollabState(
             block().also { version.value++ }
         }
 
+    /** Like [edit] for what no viewer sees: nothing is announced. */
+    fun <T> quietly(block: CollabState.() -> T): T = synchronized(this) { block() }
+
     fun nextId(prefix: String): String = "$prefix${++ids}"
 
     /** The Owner always; a guest while their invite exists and hasn't expired. */
     fun isValid(member: Member): Boolean =
         member.inviteId == null || invites[member.inviteId]?.let { it.expiresAtMillis > wallMillis() } == true
+
+    /** The Owner always; the Driver while the Owner lets them show states. */
+    fun mayHoldOverrides(participantId: String): Boolean =
+        participantId == CollabSession.OWNER_ID ||
+            (driverMayShowStates && members[participantId]?.takeIf(::isValid)?.participant?.role == Role.DRIVER)
 
     fun updateParticipant(
         participantId: String,

@@ -151,6 +151,14 @@ class ViewServerTest {
             setBody("""{"token":"$token","name":"$name"}""")
         }
 
+    private suspend fun DefaultClientWebSocketSession.becomeDriver(id: String) {
+        send(FromViewer.RequestDrive)
+        withTimeout(5.seconds) {
+            while (id !in collab.view(CollabSession.OWNER_ID).driveRequests) kotlinx.coroutines.delay(10)
+        }
+        collab.drive.answer(id, approve = true)
+    }
+
     private fun HttpResponse.sessionCookie(): String = checkNotNull(headers[HttpHeaders.SetCookie]).substringBefore(';')
 
     private suspend fun <T> viewSocket(
@@ -316,15 +324,7 @@ class ViewServerTest {
 
             viewSocket(cookie) {
                 next()
-                send(FromViewer.RequestDrive)
-                withTimeout(5.seconds) {
-                    while (id !in
-                        collab.view(CollabSession.OWNER_ID).driveRequests
-                    ) {
-                        kotlinx.coroutines.delay(10)
-                    }
-                }
-                collab.drive.answer(id, approve = true)
+                becomeDriver(id)
                 val touch = ViewerInput.Touch(TouchPhase.DOWN, 0.5f, 0.5f)
                 send(FromViewer.Input("emulator-5554", touch))
                 send(FromViewer.Command("r1", "emulator-5554/Counter-1", ViewerCommand.Restore(1, ApplyMode.OVERLAY)))
@@ -339,6 +339,28 @@ class ViewServerTest {
                 listOf("emulator-5554/Counter-1" to ViewerCommand.Restore(1, ApplyMode.OVERLAY) as ViewerCommand),
                 commands.received,
             )
+        }
+
+    @Test
+    fun aDriverCantTouchWhatTheOwnerShowsAndWhatTheyShowIsTheirs(): Unit =
+        runBlocking {
+            val cookie = join().sessionCookie()
+            val id = checkNotNull(collab.invites.participantFor(cookie.substringAfter('='))).id
+            collab.overrides
+                .commandsFor(CollabSession.OWNER_ID, commands)
+                .command("emulator-5554/Counter-1", ViewerCommand.Freeze(true))
+
+            viewSocket(cookie) {
+                next()
+                becomeDriver(id)
+                collab.drive.allowShowingStates(true)
+                send(FromViewer.Command("r1", "emulator-5554/Counter-1", ViewerCommand.Release))
+                assertEquals(CommandOutcome.NotAllowed, reply("r1"))
+                send(FromViewer.Command("r2", "emulator-5554/Checkout-2", ViewerCommand.Restore(1, ApplyMode.OVERLAY)))
+                assertEquals(CommandOutcome.Ok, reply("r2"))
+            }
+            collab.drive.revoke()
+            assertEquals(listOf("emulator-5554/Checkout-2"), collab.overrides.takeAbandoned())
         }
 
     @Test

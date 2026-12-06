@@ -140,9 +140,9 @@ internal class ViewerConnection(
         message: FromViewer.Command,
     ) {
         val outcome =
-            if (collab.allows(participantId, Action.Command(message.command))) {
+            if (collab.allows(participantId, Action.Command(message.sourceKey, message.command))) {
                 try {
-                    commands.command(message.sourceKey, message.command)
+                    collab.overrides.commandsFor(participantId, commands).command(message.sourceKey, message.command)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (_: Exception) {

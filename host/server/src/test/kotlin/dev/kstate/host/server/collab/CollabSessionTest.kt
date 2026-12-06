@@ -100,7 +100,7 @@ class CollabSessionTest {
         val viewer = joined().participantId
 
         assertFalse(collab.allows(viewer, touch))
-        assertFalse(collab.allows(viewer, Action.Command(ViewerCommand.Restore(1, ApplyMode.OVERLAY))))
+        assertFalse(collab.allows(viewer, Action.Command("emu/Checkout", ViewerCommand.Restore(1, ApplyMode.OVERLAY))))
         assertTrue(collab.allows(viewer, Action.Comment))
     }
 
@@ -109,23 +109,28 @@ class CollabSessionTest {
         val driver = joined().participantId
         collab.drive.request(driver)
         collab.drive.answer(driver, approve = true)
-        val overlay = Action.Command(ViewerCommand.SetState(JsonPrimitive(1), ApplyMode.OVERLAY))
+        val overlay = Action.Command("emu/Checkout", ViewerCommand.SetState(JsonPrimitive(1), ApplyMode.OVERLAY))
 
         assertTrue(collab.allows(driver, touch))
         assertFalse(collab.allows(driver, overlay))
 
         collab.drive.allowShowingStates(true)
         assertTrue(collab.allows(driver, overlay))
-        assertTrue(collab.allows(driver, Action.Command(ViewerCommand.Freeze(true))))
-        assertTrue(collab.allows(driver, Action.Command(ViewerCommand.Release)))
-        assertFalse(collab.allows(driver, Action.Command(ViewerCommand.Restore(1, ApplyMode.WRITE_THROUGH))))
+        assertTrue(collab.allows(driver, Action.Command("emu/Checkout", ViewerCommand.Freeze(true))))
+        assertTrue(collab.allows(driver, Action.Command("emu/Checkout", ViewerCommand.Release)))
+        assertFalse(
+            collab.allows(driver, Action.Command("emu/Checkout", ViewerCommand.Restore(1, ApplyMode.WRITE_THROUGH))),
+        )
     }
 
     @Test
     fun theOwnerMayDoAnything() {
         assertTrue(collab.allows(CollabSession.OWNER_ID, touch))
         assertTrue(
-            collab.allows(CollabSession.OWNER_ID, Action.Command(ViewerCommand.Restore(1, ApplyMode.WRITE_THROUGH))),
+            collab.allows(
+                CollabSession.OWNER_ID,
+                Action.Command("emu/Checkout", ViewerCommand.Restore(1, ApplyMode.WRITE_THROUGH)),
+            ),
         )
     }
 

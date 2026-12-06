@@ -9,6 +9,7 @@ import dev.kstate.core.session.domain.SessionEngine
 import dev.kstate.host.adb.Adb
 import dev.kstate.host.server.collab.DeviceInputs
 import dev.kstate.host.server.collab.RemoteVideoSource
+import dev.kstate.host.server.collab.ViewerCommands
 import dev.kstate.host.server.device.AttachedDevice
 import dev.kstate.host.server.device.DeviceManager
 import dev.kstate.host.server.device.PortAllocator
@@ -47,7 +48,7 @@ class HostRuntime(
     gateways: GatewayFactory,
     clock: HostClock,
     private val scope: CoroutineScope,
-    commands: HostCommandRunner,
+    commands: ViewerCommands,
     collaboration: Collaboration? = null,
     videoProfile: VideoProfile = VideoProfile(),
     remoteProfile: VideoProfile = REMOTE_PROFILE,

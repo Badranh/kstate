@@ -1,6 +1,5 @@
 package dev.kstate.app.desktop.data
 
-import dev.kstate.app.desktop.domain.HostCommandRunner
 import dev.kstate.core.data.Collaboration
 import dev.kstate.core.data.DeviceScreen
 import dev.kstate.core.data.SessionSource
@@ -13,6 +12,7 @@ import dev.kstate.core.session.domain.HostClock
 import dev.kstate.core.session.domain.SessionEngine
 import dev.kstate.core.session.mapper.DeviceInfo
 import dev.kstate.core.session.mapper.SessionViewMapper
+import dev.kstate.host.server.collab.ViewerCommands
 import dev.kstate.host.server.device.AttachedDevice
 import dev.kstate.host.video.device.DeviceVideo
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ class InProcessSessionSource(
     private val videos: StateFlow<Map<String, DeviceVideo>>,
     private val clock: HostClock,
     private val scope: CoroutineScope,
-    private val commands: HostCommandRunner,
+    private val commands: ViewerCommands,
     override val collaboration: Collaboration? = null,
 ) : SessionSource {
     private class Attached(

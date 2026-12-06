@@ -379,6 +379,11 @@ Remote people open a link in a browser and get the same UI as the desktop, serve
 
 Only one Driver at a time. Handoff goes through a request from the viewer and approval on the desktop.
 
+A Driver may change or release only overrides (overlays and freezes) they put on themselves, never
+the Owner's or the agent's. When a Driver can no longer show states (driving revoked, handed over
+or given up, showing turned off, invite revoked or expired), every override they put on is
+released.
+
 **TunnelProvider**
 
 ```kotlin

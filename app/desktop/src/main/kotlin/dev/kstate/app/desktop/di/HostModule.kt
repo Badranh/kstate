@@ -18,6 +18,7 @@ import dev.kstate.feature.agent.mcp.KstateTools
 import dev.kstate.host.adb.AdbLocator
 import dev.kstate.host.adb.ProcessAdbClient
 import dev.kstate.host.server.collab.CollabSession
+import dev.kstate.host.server.collab.OverrideCleanup
 import dev.kstate.host.server.collab.SessionLog
 import dev.kstate.host.server.collab.ViewServer
 import dev.kstate.host.server.collab.ViewerAssets
@@ -79,7 +80,8 @@ private fun runtimeModule() =
                 get(),
                 get(),
                 get(),
-                commands = get(),
+                // The Owner's commands, and the agent's, are recorded as the Owner's: no Driver may undo them.
+                commands = get<CollabSession>().overrides.commandsFor(CollabSession.OWNER_ID, get<HostCommandRunner>()),
                 collaboration = get<OwnerCollaboration>(),
             )
         }
@@ -94,6 +96,7 @@ private fun sharingModule() =
     module {
         single { CollabSession(hostNow = get<HostClock>()::nanos) }
         single { SessionLog(get(), get()) }
+        single { OverrideCleanup(get(), get<HostCommandRunner>()) }
         single { OwnerCollaboration(get(), get()) }
         single {
             val runtime = get<HostRuntime>()

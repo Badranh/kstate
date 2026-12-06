@@ -746,3 +746,18 @@ refuses to start on a physical device unless `allowPhysicalDevice` is set.
 - Gradle dependency verification: `gradle/verification-metadata.xml` pins every artifact's
   SHA-256. Checked that it is enforced, configuration cache on, by tampering an artifact the build
   uses.
+
+## 2026-12-06: A Driver can't undo the Owner's overrides
+- With showing allowed, a Driver could Release, Freeze or overlay any state, including one the
+  Owner (or the agent) had overlaid or frozen: the role check looked at the command, not at whose
+  override it would replace. Kstate now records who put on each override (`Overrides`, recorded
+  only when the app applied the command), and a Driver may touch a state only while it has no
+  override or one of their own. The Owner may always take over a Driver's.
+- What a Driver showed stayed on screen after they stopped driving, with no one but the Owner able
+  to remove it. `OverrideCleanup` releases it as soon as they can't show states any more: driving
+  revoked, handed to someone else or given up, showing turned off, or their invite revoked. An
+  expiry announces nothing, so it also checks every 30 seconds. A command that reaches the app just
+  after its sender lost the role is released at once.
+- Known and left: holders are kept by Kstate, not read from the app. If the app restarts while the
+  Owner holds an override, the Driver is refused on that state until the Owner shows or releases
+  it again.

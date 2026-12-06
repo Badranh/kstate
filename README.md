@@ -76,7 +76,8 @@ and who is driving, and anyone can leave a comment pinned to a moment.
 - **Viewers** watch and comment. A viewer can **Ask to drive**, and you choose who drives the
   device: one guest at a time, alongside you.
 - **You stay in charge.** Guests can't write states into the app; only you, or an agent you
-  connected, can. A driver can show states only if you allow it.
+  connected, can. A driver can show states only if you allow it, can't undo what you showed, and
+  whatever they showed is taken back when they stop driving.
   Every rule is checked on your Mac, not just hidden in the guest's page.
 - **Reach guests how you like:** your LAN, Tailscale for your team, or ngrok or a Cloudflare
   quick tunnel for people outside. Kstate starts and stops the tunnel itself.

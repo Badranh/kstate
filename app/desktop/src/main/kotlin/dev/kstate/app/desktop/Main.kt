@@ -30,9 +30,11 @@ import dev.kstate.core.session.domain.SessionEngine
 import dev.kstate.feature.agent.domain.KstateAgent
 import dev.kstate.feature.inspector.ui.KstateApp
 import dev.kstate.host.server.collab.CollabSession
+import dev.kstate.host.server.collab.OverrideCleanup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
 import kotlin.system.exitProcess
@@ -51,6 +53,7 @@ fun main() {
     val agent = koin.get<KstateAgent>()
     val scope = koin.get<CoroutineScope>()
     traceSnapshots(koin.get<SessionEngine>().session, scope)
+    scope.launch { koin.get<OverrideCleanup>().run() }
     val quit =
         QuitSequence(
             listOf(

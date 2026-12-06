@@ -14,6 +14,7 @@ sealed interface Action {
     ) : Action
 
     data class Command(
+        val sourceKey: String,
         val command: ViewerCommand,
     ) : Action
 
@@ -37,6 +38,7 @@ class CollabSession(
     val presence: Presence = Presence(state)
     val drive: DriveControl = DriveControl(state)
     val comments: Comments = Comments(state)
+    val overrides: Overrides = Overrides(state)
 
     /** Changes whenever anything a viewer sees here changes: the cue to send views again. */
     val changes: StateFlow<Long> = state.changes
@@ -62,8 +64,7 @@ class CollabSession(
                         }
 
                         is Action.Command -> {
-                            role == Role.OWNER ||
-                                (role == Role.DRIVER && driverMayShowStates && action.command.onlyShows())
+                            role == Role.OWNER || (role == Role.DRIVER && driverMay(participantId, action))
                         }
                     }
                 }
@@ -84,6 +85,15 @@ class CollabSession(
 
     /** Whether [participantId] is still in the session: their sockets close once they aren't. */
     fun isMember(participantId: String): Boolean = state.read { members[participantId]?.let(::isValid) == true }
+
+    // Only what they may show, and never over an override someone else put on.
+    private fun CollabState.driverMay(
+        participantId: String,
+        action: Action.Command,
+    ): Boolean =
+        driverMayShowStates &&
+            action.command.onlyShows() &&
+            overrideHolders[action.sourceKey].let { it == null || it == participantId }
 
     // A Driver may show states in the app (overlay), never write them into it.
     private fun ViewerCommand.onlyShows(): Boolean =
