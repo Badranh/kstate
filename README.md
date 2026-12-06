@@ -15,10 +15,14 @@
 
 ![Kstate showing the sample app on an Android emulator next to its live state and timeline](docs/images/kstate.png)
 
-> **Status: early, not yet released.** Everything here runs from source today. There is no
-> download and nothing on Maven Central yet, so the SDK is installed from your own machine (see
+> **Status: in development, not yet released.** Everything here runs from source today. There is
+> no download and nothing on Maven Central yet, so the SDK is installed from your own machine (see
 > [Add the SDK to your app](#add-the-sdk-to-your-app)). Android emulators only; iOS Simulator
 > support comes after the first release. See [docs/SPEC.md](docs/SPEC.md) for the design.
+>
+> Kstate is a hobby project. Security hardening is still under way, above all for sessions shared
+> outside your network through ngrok or Cloudflare tunnels, so for now share only with people you
+> trust. Issues are welcome and are tackled step by step, as time allows.
 
 **Contents:** [Features](#features) · [Try it](#try-it-with-the-sample-app) ·
 [Add the SDK](#add-the-sdk-to-your-app) · [How it works](#how-it-works) ·
