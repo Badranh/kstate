@@ -73,6 +73,16 @@ class ReflectionDecoderTest {
     }
 
     @Test
+    fun aClassOutsideTheDeclaredTypeIsRefused() {
+        val decoder = checkNotNull(platformDecoder(WithDefaults(1)))
+        val other = Address::class.qualifiedName
+
+        assertFailsWith<IllegalArgumentException> {
+            decoder.decode(Json.parseToJsonElement("""{"${'$'}class":"$other","count":1}"""))
+        }
+    }
+
+    @Test
     fun missingOptionalParametersKeepTheirDefault() {
         val decoder = checkNotNull(platformDecoder(WithDefaults(1)))
 

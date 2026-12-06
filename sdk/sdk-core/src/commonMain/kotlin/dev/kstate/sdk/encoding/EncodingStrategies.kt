@@ -82,7 +82,15 @@ internal object RawStrategy {
         }
 }
 
-internal val StateJson: Json = Json { encodeDefaults = true }
+/**
+ * `$type` names a sealed case, as the reflection encoder does: kotlinx's default `type` would clash
+ * with any case that has a `type` field of its own, and such a state could never be written back.
+ */
+internal val StateJson: Json =
+    Json {
+        encodeDefaults = true
+        classDiscriminator = "\$type"
+    }
 
 private inline fun <R> runCatchingNonFatal(block: () -> R): R? =
     try {

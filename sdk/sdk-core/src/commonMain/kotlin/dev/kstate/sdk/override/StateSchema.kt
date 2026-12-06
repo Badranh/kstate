@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * A serializer's descriptor as JSON, for the host's form editor:
  * `{"kind":"CLASS","name":…,"nullable":…,"fields":[{"name":…,"optional":…,"sensitive":…,"schema":{…}}]}`,
  * `{"kind":"ENUM","values":[…]}`, `{"kind":"LIST","element":{…}}`, `{"kind":"MAP","key":{…},"value":{…}}`,
- * `{"kind":"SEALED","variants":[{"name":…,"tag":{"type":…},"schema":{…}}]}` (the tag is what to write
+ * `{"kind":"SEALED","variants":[{"name":…,"tag":{"$type":…},"schema":{…}}]}` (the tag is what to write
  * to pick that variant), or a primitive kind such as `INT` or `STRING`.
  */
 @OptIn(ExperimentalSerializationApi::class)
@@ -24,7 +24,7 @@ internal object StateSchema {
     private const val MAX_DEPTH = 8
 
     /** [StateJson]'s class discriminator. */
-    private const val DISCRIMINATOR = "type"
+    private const val DISCRIMINATOR = "\$type"
 
     fun of(descriptor: SerialDescriptor): JsonElement = describe(descriptor, depth = 0, path = emptySet())
 

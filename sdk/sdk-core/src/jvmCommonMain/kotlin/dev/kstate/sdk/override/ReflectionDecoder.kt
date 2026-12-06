@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
 import kotlin.reflect.full.isSuperclassOf
@@ -16,12 +15,10 @@ import kotlin.reflect.jvm.isAccessible
 
 /**
  * Rebuilds a value from JSON through kotlin-reflect, the inverse of the reflection encoder: primary
- * constructors (missing optional parameters keep their defaults), sealed types by `$class`, objects,
+ * constructors (missing optional parameters keep their defaults), sealed types by `$type` or `$class`, objects,
  * enums by name, lists, sets and string-keyed maps. Errors name the JSON Pointer that failed.
  */
 internal object ReflectionDecoder {
-    private const val CLASS = "\$class"
-
     fun decode(
         json: JsonElement,
         type: KType,
@@ -75,7 +72,7 @@ internal object ReflectionDecoder {
         declared: KClass<*>,
         path: String,
     ): Any {
-        val kClass = concreteClass(json, declared, path)
+        val kClass = SealedCases.concreteClass(json, declared, path)
         kClass.objectInstance?.let { return it }
         val constructor =
             kClass.primaryConstructor
@@ -97,31 +94,4 @@ internal object ReflectionDecoder {
                 }.toMap()
         return constructor.callBy(arguments)
     }
-
-    /** A sealed type's subclass comes from `$class`, the qualified name the encoder wrote. */
-    private fun concreteClass(
-        json: JsonObject,
-        declared: KClass<*>,
-        path: String,
-    ): KClass<*> {
-        val name = (json[CLASS] as? JsonPrimitive)?.contentOrNull
-        return when {
-            name == null || declared.qualifiedName == name -> {
-                declared
-            }
-
-            else -> {
-                declared.allSealedSubclasses().firstOrNull { it.qualifiedName == name }
-                    ?: throw IllegalArgumentException(
-                        "${ScalarDecoding.display(path)}: $name is not a ${declared.simpleName}",
-                    )
-            }
-        }
-    }
-
-    private fun KClass<*>.allSealedSubclasses(): List<KClass<*>> =
-        sealedSubclasses.flatMap {
-            listOf(it) +
-                it.allSealedSubclasses()
-        }
 }

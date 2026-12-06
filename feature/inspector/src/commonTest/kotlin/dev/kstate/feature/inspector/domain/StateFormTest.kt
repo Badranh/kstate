@@ -196,4 +196,24 @@ class StateFormTest {
     fun aStateThatIsNotAnObjectHasNoForm() {
         assertEquals(emptyList(), StateForm.fields(schema = null, state = json("5"), redactedPaths = emptyList()))
     }
+
+    @Test
+    fun aStateThatIsASealedTypeIsEditedWholeAndCanBecomeAnotherCase() {
+        val screen =
+            json(
+                """{"kind":"SEALED","nullable":false,"variants":[""" +
+                    """{"name":"Loading","tag":{"${'$'}type":"Loading"},""" +
+                    """"schema":{"kind":"OBJECT","nullable":false}},""" +
+                    """{"name":"Content","tag":{"${'$'}type":"Content"},""" +
+                    """"schema":{"kind":"CLASS","nullable":false}}]}""",
+            )
+        val loading = json("""{"${'$'}type":"Loading","${'$'}class":"app.ScreenState.Loading"}""")
+        val content = """{"${'$'}type":"Content","items":["a"]}"""
+
+        val field = StateForm.fields(screen, loading, redactedPaths = emptyList()).single()
+        val result = StateForm.build(loading, listOf(field), mapOf(field.path to content))
+
+        assertEquals(FieldKind.JSON, field.kind)
+        assertEquals(FormResult.Valid(json(content)), result)
+    }
 }

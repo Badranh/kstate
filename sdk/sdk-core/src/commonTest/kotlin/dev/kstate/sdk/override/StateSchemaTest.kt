@@ -72,7 +72,7 @@ class StateSchemaTest {
         val card = variants.first { it.getValue("name") == JsonPrimitive("card") }
 
         assertEquals(setOf("review", "card"), variants.map { it.getValue("name").jsonPrimitive.content }.toSet())
-        assertEquals(JsonObject(mapOf("type" to JsonPrimitive("card"))), card.getValue("tag"))
+        assertEquals(JsonObject(mapOf("\$type" to JsonPrimitive("card"))), card.getValue("tag"))
         assertEquals("last4", card.at("/schema/fields/0/name").jsonPrimitive.content)
     }
 }
