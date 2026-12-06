@@ -30,5 +30,8 @@ kotlin {
             implementation(libs.decompose.compose)
             api(libs.essenty.lifecycle)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }

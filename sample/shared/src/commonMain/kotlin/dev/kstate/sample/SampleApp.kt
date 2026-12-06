@@ -19,6 +19,7 @@ import dev.kstate.sample.counter.CounterScreen
 import dev.kstate.sample.form.SignupFormScreen
 import dev.kstate.sample.list.ItemListComponent
 import dev.kstate.sample.list.ItemListScreen
+import dev.kstate.sample.profile.ProfileScreen
 import dev.kstate.sdk.Kstate
 
 @Composable
@@ -51,6 +52,7 @@ fun SampleApp(
                 SampleTab.Form -> SignupFormScreen(content)
                 SampleTab.List -> ItemListScreen(listComponent, content)
                 SampleTab.Checkout -> CheckoutScreen(content)
+                SampleTab.Profile -> ProfileScreen(content)
             }
         }
     }

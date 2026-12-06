@@ -9,4 +9,5 @@ enum class SampleTab(
     Form("Orbit", "@"),
     List("Decompose", "≡"),
     Checkout("Nested", "€"),
+    Profile("Sealed", "◐"),
 }
